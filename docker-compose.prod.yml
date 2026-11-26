@@ -1,0 +1,86 @@
+# Produção (VPS). Dimensionado para 1 GB de RAM: os limites somam 640 MB,
+# deixando o resto para o sistema e o Docker.
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+name: sms
+
+services:
+  nginx:
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    volumes:
+      - ./docker/nginx/prod:/etc/nginx/sms:ro
+      - ./docker/nginx/proxy.inc:/etc/nginx/sms-proxy.inc:ro
+      - ./docker/nginx/prod/40-sms-config.sh:/docker-entrypoint.d/40-sms-config.sh:ro
+      - ./web:/usr/share/nginx/html:ro
+      - certbot_certs:/etc/letsencrypt:ro
+      - certbot_www:/var/www/certbot:ro
+    depends_on:
+      - api
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/api/Dockerfile
+      target: prod
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=192
+      # Sistema de arquivos somente leitura: o que precisar escrever vai para /tmp (em memória).
+      HOME: /tmp
+      CHECKPOINT_DISABLE: "1"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 320m
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    # Sem `ports`: o banco só é alcançável pelos outros containers.
+    command: postgres -c shared_buffers=64MB -c max_connections=20 -c work_mem=4MB -c maintenance_work_mem=32MB
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 256m
+    security_opt:
+      - no-new-privileges:true
+
+  # Emite e renova o certificado HTTPS (Let's Encrypt). Só roda sob demanda:
+  #   docker compose -f docker-compose.prod.yml run --rm certbot certonly --webroot -w /var/www/certbot -d SEU_DOMINIO
+  certbot:
+    image: certbot/certbot
+    profiles: ["tools"]
+    volumes:
+      - certbot_certs:/etc/letsencrypt
+      - certbot_www:/var/www/certbot
+
+volumes:
+  postgres_data:
+  certbot_certs:
+  certbot_www:

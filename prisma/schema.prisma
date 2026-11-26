@@ -1,0 +1,137 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Recipient {
+  id        String    @id @default(uuid())
+  name      String
+  phone     String    @unique
+  createdAt DateTime  @default(now()) @map("created_at")
+  messages  Message[]
+  schedules Schedule[]
+
+  @@map("recipients")
+}
+
+model Song {
+  id        String    @id @default(uuid())
+  title     String
+  url       String
+  createdAt DateTime  @default(now()) @map("created_at")
+  messages  Message[]
+  schedules Schedule[]
+
+  @@map("songs")
+}
+
+/// O id da mensagem é enviado como ext_id à SMS Mais (idempotência).
+model Message {
+  id          String    @id @default(uuid())
+  recipientId String?   @map("recipient_id")
+  songId      String?   @map("song_id")
+  phone       String
+  text        String?
+  songUrl     String?   @map("song_url")
+  body        String
+  status      String    @default("pending")
+  providerId  String?   @map("provider_id")
+  delivery    String?
+  error       String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  sentAt      DateTime? @map("sent_at")
+  deliveredAt DateTime? @map("delivered_at")
+
+  recipient Recipient?      @relation(fields: [recipientId], references: [id], onDelete: SetNull)
+  song      Song?           @relation(fields: [songId], references: [id], onDelete: SetNull)
+  events    DeliveryEvent[]
+
+  @@index([createdAt])
+  @@map("messages")
+}
+
+model DeliveryEvent {
+  id         String   @id @default(uuid())
+  messageId  String   @map("message_id")
+  delivery   String
+  source     String
+  raw        Json
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@map("delivery_events")
+}
+
+/// Agente de IA: uma persona que escreve o texto do SMS.
+model Agent {
+  id        String   @id @default(uuid())
+  name      String
+  persona   String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  generations Generation[]
+
+  @@map("agents")
+}
+
+/// Cada texto que um agente gerou. Serve de memória para ele não se repetir.
+model Generation {
+  id          String   @id @default(uuid())
+  agentId     String   @map("agent_id")
+  text        String
+  instruction String?
+  /// Vetor de significado do texto (embedding), usado para detectar textos parecidos.
+  embedding   Float[]  @default([])
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  agent Agent @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([agentId, createdAt])
+  @@map("generations")
+}
+
+/// Envio agendado de um texto pronto. Horários no fuso de Brasília.
+model Schedule {
+  id          String    @id @default(uuid())
+  recipientId String    @map("recipient_id")
+  songId      String?   @map("song_id")
+  text        String?
+  /// HH:MM
+  time        String
+  /// YYYY-MM-DD, só para envio único
+  date        String?
+  /// Dias da semana do envio recorrente (0 = domingo); vazio no envio único
+  weekdays    Int[]     @default([])
+  active      Boolean   @default(true)
+  nextRunAt   DateTime? @map("next_run_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  recipient Recipient     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  song      Song?         @relation(fields: [songId], references: [id], onDelete: SetNull)
+  runs      ScheduleRun[]
+
+  @@index([active, nextRunAt])
+  @@map("schedules")
+}
+
+/// Resultado de cada execução de um agendamento.
+model ScheduleRun {
+  id         String   @id @default(uuid())
+  scheduleId String   @map("schedule_id")
+  /// "sent", "failed" ou "missed" (passou do horário)
+  status     String
+  detail     String?
+  messageId  String?  @map("message_id")
+  ranAt      DateTime @default(now()) @map("ran_at")
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@index([scheduleId, ranAt])
+  @@map("schedule_runs")
+}

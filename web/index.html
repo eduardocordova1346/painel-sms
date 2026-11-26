@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel SMS</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Painel SMS</h1>
+    <div class="topbar-right">
+      <span class="balance" id="balance" title="Saldo na SMS Mais">Saldo: —</span>
+      <button type="button" class="ghost" id="logout" hidden>Sair</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="send" aria-selected="true">Enviar</button>
+    <button type="button" role="tab" data-tab="schedules" aria-selected="false">Agendamentos</button>
+    <button type="button" role="tab" data-tab="history" aria-selected="false">Histórico</button>
+    <button type="button" role="tab" data-tab="catalog" aria-selected="false">Cadastros</button>
+    <button type="button" role="tab" data-tab="agents" aria-selected="false">Agentes</button>
+  </nav>
+
+  <main>
+    <section id="tab-send" class="panel">
+      <header class="catalog-heading">
+        <span class="eyebrow">UMA MENSAGEM, UMA CONEXÃO</span>
+        <h2>Enviar SMS</h2>
+        <p>Escolha um contato, escreva sua mensagem e dê o play com uma música.</p>
+      </header>
+      <form id="send-form" class="send-layout">
+        <div class="card compose-card">
+          <div class="section-title"><span class="step">1</span><h3>Para quem?</h3></div>
+          <label for="send-recipient">Destinatário</label>
+          <select id="send-recipient"></select>
+          <label for="send-phone" id="send-phone-label" hidden>Celular com DDD</label>
+          <input id="send-phone" type="tel" placeholder="Ex.: 11999990000" hidden>
+          <div class="section-title"><span class="step">2</span><h3>O que você quer enviar?</h3></div>
+          <label for="send-text">Mensagem <span class="field-optional">opcional com música</span></label>
+          <textarea id="send-text" rows="5" placeholder="Escreva algo para alegrar o dia de alguém…" aria-describedby="send-hint"></textarea>
+          <div class="ai-box" id="ai-box">
+            <div class="ai-box-head"><strong>✦ Escrever com IA</strong><span class="field-optional" id="ai-budget"></span></div>
+            <p class="field-hint" id="ai-empty" hidden>Nenhum agente cadastrado. <a href="#agents">Crie um agente</a> para gerar mensagens.</p>
+            <div class="ai-fields" id="ai-fields">
+              <label for="send-agent">Agente</label>
+              <select id="send-agent"></select>
+              <label for="send-ai-instruction">Sobre o quê? <span class="field-optional">opcional</span></label>
+              <input id="send-ai-instruction" maxlength="500" placeholder="Ex.: saudade de casa, bom dia para a mãe…">
+              <label for="send-ai-time">Horário do envio <span class="field-optional">em branco = agora</span></label>
+              <input id="send-ai-time" type="time" aria-describedby="send-ai-time-hint">
+              <p class="field-hint" id="send-ai-time-hint">O agente usa esse horário (de Brasília) para acertar o bom dia, boa tarde ou boa noite.</p>
+              <button type="button" class="ghost" id="send-ai-generate">Gerar mensagem</button>
+            </div>
+            <div class="ai-fields" id="ai-generated" hidden>
+              <label for="send-generated">Textos já gerados <span class="field-optional">ainda não enviados</span></label>
+              <select id="send-generated"></select>
+            </div>
+            <p id="send-ai-notice" class="notice" role="status" hidden></p>
+          </div>
+          <label for="send-song">Música <span class="field-optional">opcional</span></label>
+          <select id="send-song"></select>
+          <label for="send-song-url" id="send-song-url-label" hidden>Link da música</label>
+          <input id="send-song-url" type="url" placeholder="https://…" hidden>
+          <p class="field-hint" id="send-hint">Envie uma mensagem, uma música ou as duas juntas.</p>
+        </div>
+        <aside class="card send-preview-card" aria-label="Prévia do SMS">
+          <span class="eyebrow">ANTES DE ENVIAR</span>
+          <h3>Confira sua mensagem</h3>
+          <p class="field-hint">Prévia do conteúdo que será enviado.</p>
+          <div class="phone-preview">
+            <span class="preview-recipient" id="preview-recipient">Destinatário</span>
+            <p id="send-preview" class="preview-body"></p>
+          </div>
+          <div class="preview-head"><span>Caracteres (texto + link)</span><span id="send-counter" class="counter">0 / 160</span></div>
+          <progress id="send-progress" max="160" value="0" aria-label="Caracteres utilizados"></progress>
+          <p id="send-validation" class="field-hint" role="status">Escreva uma mensagem ou escolha uma música.</p>
+          <button type="submit" id="send-submit">Enviar SMS →</button>
+          <button type="button" class="ghost" id="send-schedule">Agendar para depois…</button>
+          <p id="send-result" class="notice" role="status" hidden></p>
+        </aside>
+      </form>
+    </section>
+
+    <section id="tab-schedules" class="panel" hidden>
+      <header class="catalog-heading history-heading">
+        <div><span class="eyebrow">NA HORA CERTA</span>
+        <h2>Agendamentos</h2>
+        <p>Mensagens prontas que saem sozinhas na data e hora que você escolher. Horários de Brasília.</p></div>
+        <button type="button" id="schedule-new">＋ Novo agendamento</button>
+      </header>
+      <div class="card catalog-card">
+        <p id="schedule-notice" class="notice" role="status" hidden></p>
+        <p class="catalog-results" id="schedule-results" role="status">Carregando…</p>
+        <ul id="schedule-list" class="list catalog-list schedule-list" aria-label="Agendamentos"></ul>
+        <div id="schedule-empty" class="catalog-empty" hidden><strong>Nenhum agendamento</strong><p>Crie um para enviar uma mensagem em uma data e hora, ou todos os dias no mesmo horário.</p></div>
+      </div>
+    </section>
+
+    <section id="tab-history" class="panel" hidden>
+      <a href="#catalog" id="history-back" class="back-link" hidden>← Voltar aos destinatários</a>
+      <header class="catalog-heading history-heading">
+        <div><span class="eyebrow">ACOMPANHAMENTO</span>
+        <h2 id="history-title">Histórico de envios</h2>
+        <p id="history-subtitle">Acompanhe suas mensagens e consulte a entrega de cada SMS.</p></div>
+        <button type="button" class="ghost" id="history-refresh">↻ Atualizar</button>
+      </header>
+      <div class="card history-card">
+        <div class="history-toolbar"><div><h3>Disparos</h3><p id="history-summary" class="field-hint" role="status">Carregando…</p></div>
+        <span class="history-order">Mais recentes primeiro</span></div>
+        <p id="history-notice" class="notice" role="status" hidden></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Data e hora</th><th>Destinatário</th><th>Mensagem</th><th>Status do envio</th><th>Entrega</th><th><span class="sr-only">Ações</span></th></tr></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+        <div id="history-empty" class="catalog-empty" hidden><strong>Nenhum disparo por aqui</strong><p>As mensagens enviadas aparecerão nesta página.</p></div>
+        <div class="history-pagination">
+          <button type="button" class="ghost" id="history-prev" disabled>← Anterior</button>
+          <span id="history-page">Página 1</span>
+          <button type="button" class="ghost" id="history-next" disabled>Próxima →</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-catalog" class="panel" hidden>
+      <header class="catalog-heading">
+        <span class="eyebrow">SUA BIBLIOTECA</span>
+        <h2>Cadastros</h2>
+        <p>Seus contatos e músicas, prontos para o próximo SMS.</p>
+      </header>
+      <div class="columns catalog-columns">
+        <section class="card catalog-card" aria-labelledby="recipient-heading">
+          <div class="catalog-card-head">
+            <div><h3 id="recipient-heading">Destinatários <span class="count" id="recipient-count">0</span></h3>
+            <p>Quem vai receber suas mensagens.</p></div>
+          </div>
+          <details class="catalog-create" id="recipient-create">
+            <summary>＋ Adicionar destinatário</summary>
+            <form id="recipient-form" class="inline-form">
+              <label for="recipient-name">Nome</label>
+              <input id="recipient-name" placeholder="Ex.: Maria Silva" required>
+              <label for="recipient-phone">Celular com DDD</label>
+              <input id="recipient-phone" type="tel" placeholder="Ex.: 11999990000" required>
+              <button type="submit">Salvar destinatário</button>
+            </form>
+          </details>
+          <p id="recipient-notice" class="notice" role="status" hidden></p>
+          <div class="catalog-search">
+            <label class="sr-only" for="recipient-search">Buscar nome ou telefone</label>
+            <input id="recipient-search" type="search" placeholder="Buscar nome ou telefone" autocomplete="off">
+          </div>
+          <p class="catalog-results" id="recipient-results" role="status">Carregando…</p>
+          <ul id="recipient-list" class="list catalog-list" aria-label="Destinatários"></ul>
+          <div id="recipient-empty" class="catalog-empty" hidden></div>
+        </section>
+        <section class="card catalog-card" aria-labelledby="song-heading">
+          <div class="catalog-card-head">
+            <div><h3 id="song-heading">Músicas <span class="count" id="song-count">0</span></h3>
+            <p>Uma trilha para cada mensagem.</p></div>
+          </div>
+          <details class="catalog-create" id="song-create">
+            <summary>＋ Adicionar música</summary>
+            <form id="song-form" class="inline-form">
+              <label for="song-title">Título da música</label>
+              <input id="song-title" placeholder="Ex.: Nome da música — Artista" required>
+              <label for="song-url">Link da música</label>
+              <input id="song-url" type="url" placeholder="https://…" required>
+              <button type="submit">Salvar música</button>
+            </form>
+          </details>
+          <p id="song-notice" class="notice" role="status" hidden></p>
+          <div class="catalog-search">
+            <label class="sr-only" for="song-search">Buscar título ou link</label>
+            <input id="song-search" type="search" placeholder="Buscar título ou link" autocomplete="off">
+          </div>
+          <p class="catalog-results" id="song-results" role="status">Carregando…</p>
+          <ul id="song-list" class="list catalog-list" aria-label="Músicas"></ul>
+          <div id="song-empty" class="catalog-empty" hidden></div>
+        </section>
+      </div>
+    </section>
+    <section id="tab-agents" class="panel" hidden>
+      <header class="catalog-heading history-heading">
+        <div><span class="eyebrow">ESCRITA AUTOMÁTICA</span>
+        <h2>Agentes</h2>
+        <p>Cada agente é uma persona que escreve o texto do SMS por você, ocupando o máximo de caracteres que couber.</p></div>
+        <button type="button" id="agent-new">＋ Novo agente</button>
+      </header>
+      <div class="card catalog-card">
+        <p id="agent-notice" class="notice" role="status" hidden></p>
+        <p class="catalog-results" id="agent-results" role="status">Carregando…</p>
+        <ul id="agent-list" class="list catalog-list agent-list" aria-label="Agentes"></ul>
+        <div id="agent-empty" class="catalog-empty" hidden><strong>Nenhum agente ainda</strong><p>Crie um agente descrevendo quem ele é e como escreve. Ex.: um poeta romântico.</p></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="recipient-edit-dialog" aria-labelledby="recipient-edit-heading" aria-describedby="recipient-edit-hint">
+    <form id="recipient-edit-form">
+      <h2 id="recipient-edit-heading">Editar destinatário</h2>
+      <label for="recipient-edit-name">Nome</label>
+      <input id="recipient-edit-name" required autocomplete="name">
+      <label for="recipient-edit-phone">Celular com DDD</label>
+      <input id="recipient-edit-phone" type="tel" required autocomplete="tel">
+      <p id="recipient-edit-hint" class="field-hint">Ao trocar o telefone, os disparos anteriores continuam no histórico com o número original.</p>
+      <p id="recipient-edit-notice" class="notice" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="recipient-edit-cancel">Cancelar</button>
+        <button type="submit" id="recipient-edit-save">Salvar alterações</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="schedule-dialog" aria-labelledby="schedule-dialog-heading">
+    <form id="schedule-form">
+      <h2 id="schedule-dialog-heading">Novo agendamento</h2>
+      <label for="schedule-recipient">Destinatário</label>
+      <select id="schedule-recipient" required></select>
+      <label for="schedule-text">Mensagem <span class="field-optional">opcional com música</span></label>
+      <textarea id="schedule-text" rows="4"></textarea>
+      <div id="schedule-generated-box" hidden>
+        <label for="schedule-generated">Usar um texto já gerado <span class="field-optional">ainda não enviado</span></label>
+        <select id="schedule-generated"></select>
+      </div>
+      <label for="schedule-song">Música <span class="field-optional">opcional</span></label>
+      <select id="schedule-song"></select>
+      <div class="preview-head"><span>Caracteres (texto + link)</span><span id="schedule-counter" class="counter">0 / 160</span></div>
+      <label for="schedule-repeat">Quando</label>
+      <select id="schedule-repeat">
+        <option value="once">Uma vez, em uma data</option>
+        <option value="weekly">Toda semana, nos dias escolhidos</option>
+      </select>
+      <div class="schedule-when">
+        <div id="schedule-date-box"><label for="schedule-date">Data</label><input id="schedule-date" type="date"></div>
+        <div><label for="schedule-time">Hora (Brasília)</label><input id="schedule-time" type="time" required></div>
+      </div>
+      <fieldset id="schedule-weekdays" class="weekdays" hidden>
+        <legend>Dias da semana</legend>
+        <label><input type="checkbox" value="0" checked> Dom</label>
+        <label><input type="checkbox" value="1" checked> Seg</label>
+        <label><input type="checkbox" value="2" checked> Ter</label>
+        <label><input type="checkbox" value="3" checked> Qua</label>
+        <label><input type="checkbox" value="4" checked> Qui</label>
+        <label><input type="checkbox" value="5" checked> Sex</label>
+        <label><input type="checkbox" value="6" checked> Sáb</label>
+      </fieldset>
+      <p class="field-hint" id="schedule-repeat-hint" hidden>No envio recorrente a mesma mensagem é enviada em todos os dias marcados.</p>
+      <p id="schedule-dialog-notice" class="notice" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="schedule-cancel">Cancelar</button>
+        <button type="submit" id="schedule-save">Agendar</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="schedule-runs-dialog" aria-labelledby="schedule-runs-heading">
+    <div class="agent-history">
+      <h2 id="schedule-runs-heading">Execuções do agendamento</h2>
+      <p id="schedule-runs-summary" class="field-hint" role="status"></p>
+      <ul id="schedule-runs-list" class="generation-list"></ul>
+      <div class="dialog-actions"><button type="button" class="ghost" id="schedule-runs-close">Fechar</button></div>
+    </div>
+  </dialog>
+  <dialog id="agent-history-dialog" aria-labelledby="agent-history-heading">
+    <div class="agent-history">
+      <h2 id="agent-history-heading">Histórico do agente</h2>
+      <p id="agent-history-summary" class="field-hint" role="status"></p>
+      <ul id="agent-history-list" class="generation-list"></ul>
+      <div class="dialog-actions"><button type="button" class="ghost" id="agent-history-close">Fechar</button></div>
+    </div>
+  </dialog>
+  <dialog id="agent-dialog" aria-labelledby="agent-dialog-heading">
+    <form id="agent-form">
+      <h2 id="agent-dialog-heading">Novo agente</h2>
+      <label for="agent-name">Nome</label>
+      <input id="agent-name" required maxlength="60" placeholder="Ex.: Poeta">
+      <label for="agent-persona">Persona</label>
+      <textarea id="agent-persona" rows="8" required minlength="10" maxlength="4000" placeholder="Descreva quem é o agente e como ele escreve. Ex.: Você é um poeta romântico brasileiro. Escreve versos curtos, com rima e linguagem simples."></textarea>
+      <p class="field-hint">O limite de caracteres do SMS é aplicado automaticamente; não precisa colocar na persona.</p>
+      <p id="agent-dialog-notice" class="notice" role="status" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="ghost" id="agent-cancel">Cancelar</button>
+        <button type="submit" id="agent-save">Salvar agente</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="login-dialog" aria-labelledby="login-heading">
+    <form id="login-form">
+      <h2 id="login-heading">Entrar no painel</h2>
+      <label for="login-password">Senha</label>
+      <input id="login-password" type="password" required autocomplete="current-password">
+      <p id="login-notice" class="notice" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="submit" id="login-submit">Entrar</button></div>
+    </form>
+  </dialog>
+  <script src="app.js"></script>
+</body>
+</html>
